@@ -2669,3 +2669,66 @@ input[type="radio"] {
   }
 
 }
+
+
+/* 沿線キャリア v1.1 ｜ ここから共通のブランド調整。
+   ロゴの画像はそのまま。表示サイズと色、動きだけを調整。 */
+:root {
+  --brand-cyan:#009BBF; --brand-orange:#F15A22; --brand-yellow:#FFD400;
+  --brand-green:#3D9254; --brand-ink:#183344;
+  --season-rail:linear-gradient(90deg,#F15A22 0 20%,#FFD400 20% 36%,#009BBF 36% 80%,#3D9254 80%);
+}
+html[data-season="new-year"] {--season-rail:linear-gradient(90deg,#F15A22 0 22%,#FFD400 22% 44%,#009BBF 44% 82%,#3D9254 82%)}
+html[data-season="spring"] {--season-rail:linear-gradient(90deg,#F15A22 0 15%,#F2A6C2 15% 32%,#FFD400 32% 42%,#009BBF 42% 80%,#3D9254 80%)}
+html[data-season="summer"] {--season-rail:linear-gradient(90deg,#F15A22 0 15%,#FFD400 15% 35%,#009BBF 35% 85%,#3D9254 85%)}
+html[data-season="autumn"] {--season-rail:linear-gradient(90deg,#F15A22 0 35%,#FFD400 35% 52%,#009BBF 52% 85%,#3D9254 85%)}
+html[data-season="winter"] {--season-rail:linear-gradient(90deg,#F15A22 0 24%,#FFD400 24% 35%,#009BBF 35% 65%,#3D9254 65%)}
+body[data-brand-page] .hero {border-bottom:4px solid transparent;border-image:var(--season-rail) 1}
+body[data-brand-page] h2 {font-weight:800}
+body[data-brand-page] h3,body[data-brand-page] h4 {font-weight:700}
+::selection {background:#FFF0A0;color:#183344}
+.brand-time-message {margin:14px 0 16px;font-size:14px;line-height:1.8;font-weight:500;text-align:inherit}
+.brand-consult {box-sizing:border-box;max-width:720px;margin:28px auto 0;padding:24px;text-align:left;background:#fff;color:#183344;border:2px solid #009BBF;border-top:6px solid #FFD400;border-radius:10px;box-shadow:5px 5px 0 #009bbf24}
+.brand-consult h3 {margin:0 0 8px;font-size:20px;line-height:1.45;color:#183344}
+.brand-consult p {color:#526776!important;margin:0 0 14px!important;font-size:14px}
+.brand-consult fieldset {margin:0;padding:0;border:0;min-width:0}
+.brand-consult legend {padding:0;margin:0 0 12px;font-weight:700;font-size:14px}
+.brand-choice-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.brand-choice {display:flex;gap:9px;align-items:center;min-height:48px;padding:9px 12px;border:1px solid #DCE6EB;border-radius:6px;color:#183344;font-size:14px;line-height:1.5;cursor:pointer}
+.brand-choice:has(input:checked) {border-color:#007d9d;background:#EAF7FC;box-shadow:inset 3px 0 #009BBF}
+.brand-choice input {accent-color:#007d9d;flex-shrink:0;margin:0}
+.brand-consult textarea {box-sizing:border-box;width:100%;min-height:85px;margin:12px 0 8px;padding:10px;border:1px solid #A9C9D2;border-radius:6px;color:#183344;background:white;resize:vertical;font:inherit;font-size:14px;line-height:1.6}
+.brand-consult .brand-actions {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.brand-consult .brand-action {display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:10px 16px;border:1px solid #007d9d;border-radius:6px;background:#fff;color:#007d9d;font:inherit;font-size:14px;font-weight:700;text-decoration:none;cursor:pointer}
+.brand-consult a.brand-action {background:#00833D;border-color:#00833D;color:white;box-shadow:0 3px 0 #045424}
+.brand-consult .brand-status {margin:10px 0 0!important;min-height:0;color:#226c37!important}
+.brand-consult .brand-status:empty {display:none}
+.brand-consult [hidden] {display:none!important}
+@media (max-width:600px) {
+  .brand-choice-grid {grid-template-columns:1fr}
+  .brand-consult {padding:18px;margin-top:22px}
+  .brand-consult .brand-action {flex:1 1 130px}
+}
+@media (hover:hover) and (pointer:fine) {
+  .brand-choice:hover {border-color:#009BBF;background:#F3FAFC}
+  .brand-consult .brand-action:hover {filter:brightness(.95)}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
+/* 自己分析ラボ：4診断のテーマ色を活用、診断中のUIは極力そのまま */
+.site-header .brand-logo {width:100px;height:84px}
+.site-header .header-nav a{font-weight:700}
+.hero-mini-card {border-top-width:6px;border-radius:8px}
+.test-card {border-top-width:6px;border-radius:10px}
+.hero-mini-card.theme-difficulty {background:#FFF0E7}
+.hero-mini-card.theme-workstyle {background:#EAF5EC}
+.hero-mini-card.theme-values {background:#FFF8D9}
+@media(max-width:1050px){.site-header .brand-logo{width:84px;height:78px}}
+@media(max-width:800px){.site-header .brand-logo{width:72px;height:64px}}
+@media(max-width:380px){.site-header .brand-logo{width:62px;height:59px}}
+
+/* 既存の路線図を残し、季節カラーはヘッダーの細いラインだけに。 */
+body[data-brand-page="lab"] .hero{border-bottom:0}
+body[data-brand-page="lab"] .site-header{border-bottom:3px solid transparent;border-image:var(--season-rail) 1}

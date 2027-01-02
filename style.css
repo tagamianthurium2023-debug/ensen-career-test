@@ -2732,3 +2732,23 @@ body[data-brand-page] h3,body[data-brand-page] h4 {font-weight:700}
 /* 既存の路線図を残し、季節カラーはヘッダーの細いラインだけに。 */
 body[data-brand-page="lab"] .hero{border-bottom:0}
 body[data-brand-page="lab"] .site-header{border-bottom:3px solid transparent;border-image:var(--season-rail) 1}
+
+/* v1.2: 診断結果の可読性、SNSシェア、今日のおしごとみくじ */
+.lab-score-note{padding:12px 15px;border-left:4px solid #c16c35;background:#fff6ed;color:#623a25;border-radius:6px;margin:0 0 16px}
+.lab-social{margin-top:24px}
+.lab-share-canvas{display:block;width:100%;max-width:480px;height:auto;margin:18px auto;border-radius:14px;border:1px solid #e0e5e4;background:#f7f5ef}
+.lab-share-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0}
+.lab-share-actions .btn{flex:1 1 145px}
+.lab-optional{display:flex;align-items:center;gap:10px;margin:12px 0;color:#405b63;font-size:.92rem}
+.lab-optional input{width:18px;height:18px;flex-shrink:0}
+.fortune-section{background:#f5f3ea;scroll-margin-top:100px}
+.fortune-content{max-width:760px;margin:0 auto}
+.fortune-ticket{background:#fffdf6;border:1px solid #dfccb1;border-radius:18px;padding:clamp(22px,5vw,44px);display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;color:#173440;box-shadow:0 8px 35px #3929190c}
+.fortune-date{font-size:13px;color:#796f5e;font-weight:700}
+.fortune-symbol{font-weight:800;line-height:1.15;font-size:32px;background:#f9ebd6;color:#aa4435;border:5px solid #aa4435;border-radius:8px;padding:20px 24px;box-shadow:5px 6px 0 #d5b68e}
+.fortune-rank{color:#aa4435;font-size:72px;font-weight:800;line-height:1.2;border:2px solid #aa4435;border-radius:5px;padding:12px 32px}
+.fortune-hint{display:grid;gap:8px;width:100%;border-top:1px solid #e3d7be;padding-top:18px}
+.fortune-hint small,.fortune-ticket>small{color:#796f5e;font-size:13px}
+.fortune-hint strong{margin-bottom:8px}
+@media(max-width:480px){.lab-share-actions .btn{flex:1 1 100%;}.fortune-ticket{gap:14px}.fortune-rank{font-size:60px}}
+@media print{.lab-social,.fortune-section{display:none!important}}

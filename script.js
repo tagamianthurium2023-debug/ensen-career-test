@@ -1,7 +1,7 @@
 
 /* ==================================================
    沿線キャリア 自己分析ラボ
-   メインシステム UI v1.1
+   メインシステム UI v1.2
 ================================================== */
 
 (() => {
@@ -294,7 +294,7 @@
         <div class="test-icon">${icons[t.id]}</div>
         <div class="karte-item-content">
           <h3>${esc(t.title)}</h3>
-          <p>${esc(t.subtitle)}</p>
+          <p>${esc(state.results[t.id] ? shortSummary(t.id) : t.subtitle)}</p>
         </div>
         <span class="karte-status ${state.results[t.id] ? "done" : ""}">
           ${esc(statusOf(t))}
@@ -930,15 +930,25 @@
      RESULT CHARTS
   ========================================= */
 
-  function renderScoreList(scores) {
+  function sortedScores(scores) {
+    return [...scores].sort((a,b) => (b.score ?? -1) - (a.score ?? -1));
+  }
+
+  function scoreLabel(id, score) {
+    if (score === null) return "判断保留";
+    if (id === "difficulty") return score >= 90 ? "特に負担を感じやすい" : score >= 75 ? "負担を感じやすい" : score >= 50 ? "中程度の負担" : "比較的負担が少ない";
+    return score >= 75 ? "高め" : score >= 50 ? "中程度" : "低め";
+  }
+
+  function renderScoreList(scores, id = "strength") {
     return `
       <div class="score-list">
-        ${scores.map(a => `
+        ${sortedScores(scores).map(a => `
           <div class="score-row">
             <div class="score-head">
               <span>${esc(a.name)}</span>
               <span class="score-value">
-                ${a.score === null ? "—" : a.score}
+                ${a.score === null ? "—" : `${a.score}/100`}
               </span>
             </div>
 
@@ -951,7 +961,7 @@
             <div class="score-caption">
               ${a.score === null
                 ? "判断に必要な回答数が不足しています"
-                : `有効回答 ${a.valid} / ${a.total}問`}
+                : `${scoreLabel(id,a.score)} ・ 有効回答 ${a.valid} / ${a.total}問`}
             </div>
           </div>
         `).join("")}
@@ -1251,12 +1261,9 @@
     );
 
     let html = section("負担を感じやすい場面", `
+      <p class="lab-score-note"><strong>負担度：</strong>100に近いほど負担を感じやすい傾向です。能力の低さを示すものではありません。</p>
       ${radar(scores)}
-      ${renderScoreList(scores)}
-      <p class="chart-note">
-        数値が高いほど、今回の回答では
-        負担を感じやすい傾向があることを示しています。
-      </p>
+      ${renderScoreList(scores, "difficulty")}
     `);
 
     html += section("特に意識しておきたいこと", `
@@ -1392,7 +1399,7 @@
     `);
 
     html += section("価値観ごとの重視度", `
-      ${renderScoreList(result.scores)}
+      ${renderScoreList(result.scores, "values")}
       <p class="chart-note">
         優先順位はご自身が選んだ順番を表示しています。
         重視度のスコアとは別のものです。
@@ -1682,6 +1689,8 @@
 
       ${content}
 
+      ${socialPanel(id)}
+
       <div class="notice">
         ${esc(C.disclaimer)}
       </div>
@@ -1755,6 +1764,7 @@
       </div>
     `;
 
+    initSocial();
     updateStickyNext();
   }
 
@@ -1961,167 +1971,75 @@
      RESULT TEXT
   ========================================= */
 
+  function chosenValues(result) {
+    return (result.priorities || []).map(id => result.scores.find(a => a.id === id)).filter(Boolean);
+  }
+
+  function shortSummary(id) {
+    const result = state.results[id];
+    if (!result) return "未診断";
+    if (id === "values") return chosenValues(result).map(a => a.name).join("、") || "優先順位は未設定";
+    if (id === "workstyle") {
+      return result.scores.filter(a => ["left","right"].includes(workstyleDirection(a).key)).map(a => workstyleDirection(a).label).join("、") || "場面によって異なる・判断保留を含む";
+    }
+    return topAxes(result.scores).map(a => a.name).join("、") || "明確な上位項目なし・判断保留を含む";
+  }
+
   function resultText(id) {
     const t = getTest(id);
     const result = state.results[id];
-
-    if (!t || !result) {
-      return `${t?.title || id}：未診断`;
-    }
-
-    const lines = [
-      `【${t.title}】`
-    ];
-
-    if (id === "strength") {
-
-      const top = topAxes(result.scores);
-
-      lines.push(
-        "強みの傾向：" +
-        (top.length
-          ? top.map(a => a.name).join("、")
-          : "明確な上位項目なし・判断保留を含む")
-      );
-
-    }
-
-    if (id === "difficulty") {
-
-      const high = topAxes(result.scores, 3, 3);
-
-      lines.push(
-        "負担を感じやすい場面：" +
-        (high.length
-          ? high.map(a => a.name).join("、")
-          : "明確な上位項目なし・判断保留を含む")
-      );
-
-    }
-
+    if (!t || !result) return `${t?.title || id}：未診断`;
+    const lines = [`【${t.title}】`];
+    if (id === "strength") lines.push("強みの傾向：" + shortSummary(id), "強み度：高いほど自分の強みとして回答した傾向");
+    if (id === "difficulty") lines.push("負担を感じやすい場面：" + shortSummary(id), "負担度：高いほど負担を感じやすい（能力の低さではない・区分は目安）");
     if (id === "values") {
-
-      const priorities = (result.priorities || [])
-        .map(axisId =>
-          result.scores.find(a => a.id === axisId)
-        )
-        .filter(Boolean);
-
-      lines.push("大切にしたい価値観：");
-
-      if (priorities.length) {
-
-        priorities.forEach((a, i) => {
-          lines.push(`${i + 1}位：${a.name}`);
-        });
-
-      } else {
-
-        lines.push("優先順位は未設定");
-
-      }
-
+      const chosen = chosenValues(result);
+      lines.push("本人が選んだ優先順位（点数順とは別）：");
+      lines.push(...(chosen.length ? chosen.map((a,i) => `${i+1}位：${a.name}`) : ["未設定"]));
+      lines.push("重視度：高いほど大切にしていると回答した傾向");
     }
-
-    lines.push("");
-
-    result.scores.forEach(a => {
-
-      if (id === "workstyle") {
-
-        lines.push(
-          `・${a.name}：${workstyleDirection(a).label}`
-        );
-
-      } else {
-
-        lines.push(
-          `・${a.name}：${
-            a.score === null
-              ? "判断保留"
-              : `${a.score}/100`
-          }`
-        );
-
+    const scores = id === "workstyle" ? result.scores : sortedScores(result.scores);
+    let lastGroup = "";
+    for (const a of scores) {
+      if (id === "difficulty") {
+        const group = scoreLabel(id,a.score);
+        if (group !== lastGroup) { lines.push("", "［"+group+"］"); lastGroup = group; }
       }
-
-    });
-
+      lines.push("・" + a.name + "：" + (id === "workstyle" ? workstyleDirection(a).label : a.score === null ? "判断保留" : a.score+"/100"));
+    }
     if (id === "strength") {
-
       const jobs = getOccupationSuggestions(result);
-
-      if (jobs.length) {
-
-        lines.push("");
-        lines.push(
-          "仕事の選択肢：" +
-          jobs.map(job => job.name).join("、")
-        );
-
-      }
-
+      if (jobs.length) lines.push("", "仕事の選択肢（参考）："+jobs.map(job=>job.name).join("、"));
     }
-
     return lines.join("\n");
   }
 
-  /* =========================================
-     CAREER PROFILE TEXT
-  ========================================= */
-
   function profileText() {
     const p = state.profile;
-
-    const format = value => {
-
-      if (Array.isArray(value)) {
-        return value.length
-          ? value.join("、")
-          : "未入力";
-      }
-
-      return value || "未入力";
-
-    };
-
-    const lines = [
-      "【沿線キャリア マイキャリアカルテ】",
-      "",
-      "■ 基本情報",
-      `年齢層：${format(p.age)}`,
-      `現在の就業状況：${format(p.employment)}`,
-      "",
-      "■ 自己分析の結果",
-      ""
+    const format = value => Array.isArray(value) ? value.join("、") : String(value ?? "").trim();
+    const fields = [
+      ["年齢層",p.age],["現在の就業状況",p.employment],
+      ["将来の希望",p.goals],["詳しい希望",p.goalDetail],["現在の悩み",p.concerns],
+      ["希望エリア",p.area],["希望雇用形態",p.desiredEmployment],["希望給与",p.salary],["希望時期",p.timing],["相談したいこと",p.consultation]
     ];
-
-    tests.forEach(t => {
-      lines.push(resultText(t.id));
-      lines.push("");
-    });
-
-    lines.push(
-      "■ これからのキャリア",
-      `将来の希望：${format(p.goals)}`,
-      `詳しい希望：${format(p.goalDetail)}`,
-      `現在の悩み：${format(p.concerns)}`,
-      "",
-      "■ 希望条件",
-      `希望エリア：${format(p.area)}`,
-      `希望雇用形態：${format(p.desiredEmployment)}`,
-      `希望給与：${format(p.salary)}`,
-      `希望時期：${format(p.timing)}`,
-      "",
-      "■ 相談したいこと",
-      format(p.consultation),
-      "",
-      "※自己回答に基づく診断結果です。",
-      C.disclaimer || "",
-      "",
-      C.siteUrl
-    );
-
+    const lines = ["【沿線キャリア マイキャリアカルテ】",""];
+    const filled = fields.filter(([,v])=>format(v));
+    const missing = fields.filter(([,v])=>!format(v)).map(([k])=>k);
+    lines.push("■ 基本情報・希望条件");
+    if (filled.length) filled.forEach(([k,v])=>lines.push(k+"："+format(v))); else lines.push("未入力");
+    if (missing.length) lines.push("未入力："+missing.join("、"));
+    lines.push("", "■ 診断サマリー");
+    const summaryLabels = {strength:"強みの傾向",difficulty:"負担を感じやすい場面",workstyle:"働き方の傾向",values:"本人が選んだ優先順位"};
+    const done = tests.filter(t=>state.results[t.id]);
+    if (!done.length) lines.push("まだ診断結果はありません");
+    done.forEach(t=>lines.push(summaryLabels[t.id]+"："+shortSummary(t.id)));
+    const remaining = tests.filter(t=>!state.results[t.id]).map(t=>t.title);
+    if (remaining.length) lines.push("未診断："+remaining.join("、"));
+    if (done.length) {
+      lines.push("", "■ 診断結果の詳細");
+      done.forEach(t=>lines.push("",resultText(t.id)));
+    }
+    lines.push("", "※自己回答に基づく診断結果です。", C.disclaimer || "", "", C.siteUrl);
     return lines.join("\n");
   }
 
@@ -2185,6 +2103,8 @@
         </p>
 
       </div>
+
+      ${completed ? socialPanel("profile") : ""}
 
       <div class="result-section">
 
@@ -2453,6 +2373,7 @@
       </div>
     `;
 
+    initSocial();
     updateStickyNext();
   }
 
@@ -2717,6 +2638,8 @@
     try {
 
       localStorage.removeItem(KEY);
+      localStorage.removeItem(FORTUNE_KEY);
+      fortuneMemory = null;
 
     } catch (e) {
 
@@ -2811,9 +2734,9 @@
 
       current = "#tests";
 
-    } else if (hash === "#about") {
+    } else if (hash === "#about" || hash === "#omikuji") {
 
-      current = "#about";
+      current = hash;
 
     }
 
@@ -2856,10 +2779,12 @@
       case "home":
       case "tests":
       case "about":
+      case "omikuji":
 
         showView("homeView");
 
         renderHome();
+        renderFortune();
 
         if (page !== "home") {
 
@@ -2912,6 +2837,217 @@
 
     updateNavigation();
     updateStickyNext();
+  }
+
+  /* SNS画像：端末で描画し、利用者が選んだ共有先へ渡す。カルテの個人情報は含めない。 */
+  const SOCIAL_COLORS = ["#F15A22","#009BBF","#FFD400","#3D9254"];
+  const FORTUNE_KEY = KEY + "_daily_fortune";
+  let fortuneMemory = null;
+  const fortunes = [
+    ["大吉","小さな挑戦が、次の可能性につながりそう。","気になる仕事をひとつ調べてみる","新しいノート"],
+    ["中吉","今日は自分のペースを大切に。","自分の得意なことを3つ書き出す","温かいコーヒー"],
+    ["吉","何気ない会話から、新しい発見があるかも。","身近な人に仕事の話を聞いてみる","お気に入りのペン"],
+    ["末吉","立ち止まることも、前に進むための一歩。","理想の休日を想像してみる","イヤホン"],
+    ["大吉","いつもと違う道に、ちょっとした発見がありそう。","近所のお店や街を散歩する","スニーカー"],
+    ["中吉","積み重ねてきたことを振り返ると、ヒントが見つかるかも。","最近できるようになったことを思い出す","手帳"],
+    ["吉","好きなことを大切にしたい日。","夢中になれることを一つメモする","好きな音楽"],
+    ["末吉","無理に答えを出さなくても大丈夫。","今大切にしたいことを考える","お気に入りのマグカップ"]
+  ];
+
+  function japanDay() {
+    return new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  }
+  function readFortune() {
+    const day = japanDay();
+    try {
+      const saved = JSON.parse(localStorage.getItem(FORTUNE_KEY));
+      if (saved?.day===day && Number.isInteger(saved.index) && fortunes[saved.index]) return saved;
+    } catch {}
+    return fortuneMemory?.day===day ? fortuneMemory : null;
+  }
+  function drawFortune() {
+    if (!readFortune()) {
+      fortuneMemory = {day:japanDay(),index:Math.floor(Math.random()*fortunes.length)};
+      try { localStorage.setItem(FORTUNE_KEY,JSON.stringify(fortuneMemory)); } catch {}
+    }
+    renderFortune();
+  }
+  function renderFortune() {
+    const host = $("fortuneContent");
+    if (!host) return;
+    const saved = readFortune();
+    if (!saved) {
+      host.innerHTML = '<div class="fortune-ticket"><span class="fortune-date">'+esc(japanDay())+'</span><div class="fortune-symbol" aria-hidden="true">御<br>神<br>籤</div><p>今日のあなたに、小さなキャリアのヒントを。</p><button type="button" class="btn btn-primary btn-lg" data-action="draw-fortune">おみくじを引く</button><small>1日1回のお楽しみ（この端末に保存）</small></div>';
+      return;
+    }
+    const f = fortunes[saved.index];
+    host.innerHTML = '<div class="fortune-ticket"><span class="fortune-date">'+esc(saved.day)+'</span><div class="fortune-rank">'+esc(f[0])+'</div><h3>'+esc(f[1])+'</h3><div class="fortune-hint"><small>今日のラッキーアクション</small><strong>'+esc(f[2])+'</strong><small>ラッキーアイテム</small><strong>'+esc(f[3])+'</strong></div><small>おみくじは楽しむためのコンテンツです。診断結果や求人紹介には影響しません。</small></div>'+socialPanel("fortune");
+    initSocial(host);
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden && $("homeView") && !$("homeView").hidden) renderFortune();});
+
+  const socialTitles = {strength:"私の強みの傾向",difficulty:"私が負担を感じやすい場面",workstyle:"私に合う働き方のヒント",values:"私が大切にしたい価値観",profile:"私ってこんな人",fortune:"今日のおしごとみくじ"};
+  function socialPanel(id) {
+    return `<section class="result-section lab-social" data-social="${esc(id)}">
+      <h2>${id==="fortune"?"おみくじをシェア":"私の診断結果をシェア"}</h2>
+      <p class="small muted">${id==="fortune"?"今日の結果を画像でシェアできます。":"SNS用の画像には、年齢・就業状況・希望条件・悩みなどのカルテ情報は入りません。"}</p>
+      ${id==="profile" ? '<label class="lab-optional"><input type="checkbox" data-social-difficulty> 負担を感じやすい場面も画像に含める</label>' : ""}
+      <canvas width="1200" height="1200" class="lab-share-canvas" role="img" aria-label="共有画像のプレビュー"></canvas>
+      <div class="lab-share-actions">
+        <button class="btn btn-primary" type="button" data-social-share disabled>画像をシェア</button>
+        <button class="btn btn-secondary" type="button" data-social-save disabled>画像を保存</button>
+        <a class="btn btn-secondary" data-social-x target="_blank" rel="noopener noreferrer">Xの投稿画面を開く</a>
+      </div>
+      <p class="small muted">Xの投稿画面には文章とURLが入ります。画像が自動で添付されない場合は、保存した画像を選んで添付してください。</p>
+      <p class="small" data-social-status role="status"></p>
+    </section>`;
+  }
+  function socialModel(id, includeDifficulty) {
+    const group = (label, items) => ({label,items});
+    if (id==="fortune") {
+      const saved = readFortune();
+      if (!saved) return null;
+      const f = fortunes[saved.index];
+      return {headline:f[0],groups:[group(saved.day,[f[1]]),group("ラッキーアクション",[f[2]]),group("ラッキーアイテム",[f[3]])],text:"今日のおしごとみくじは"+f[0]+"！",url:C.siteUrl+"#omikuji",note:"お楽しみコンテンツ｜診断・求人紹介とは無関係"};
+    }
+    const makeGroup = (type,max=3) => {
+      const r = state.results[type]; if (!r) return null;
+      if (type==="workstyle") {
+        const directional = r.scores.filter(a=>["left","right"].includes(workstyleDirection(a).key));
+        return group("働き方の傾向",directional.slice(0,max).map(a=>workstyleDirection(a).label).concat(directional.length?[]:["場面によって異なる・判断保留"]));
+      }
+      if(type==="values") {
+        return group("本人が選んだ優先順位",chosenValues(r).slice(0,max).map((a,i)=>(i+1)+"位 "+a.name).concat(chosenValues(r).length?[]:["優先順位は未設定"]));
+      }
+      const top = topAxes(r.scores);
+      const ranked = type==="strength" && id==="strength" ? sortedScores(r.scores).filter(a=>a.score!==null) : top;
+      return group(type==="strength" ? (id==="strength"?"強み度の上位項目":"強みの傾向") : (id==="profile"?"負担を感じやすい場面（高得点ほど負担大）":"負担を感じやすい場面"),ranked.length?ranked.slice(0,max).map(a=>a.name+"  "+a.score+"/100").concat(top.length>max?["ほか上位項目あり"]:[]):["明確な上位項目なし・判断保留を含む"]);
+    };
+    const types=id==="profile"?["strength","workstyle","values",...(includeDifficulty?["difficulty"]:[])]:[id];
+    const groups=types.map(type=>makeGroup(type,id==="profile"?2:3)).filter(Boolean);
+    if (!groups.length) groups.push(group("診断結果",["公開できる診断結果がありません"]));
+    return {headline:socialTitles[id],groups,text:"沿線キャリアの自己分析ラボで「"+socialTitles[id]+"」を診断しました！",url:C.siteUrl,note:"自己回答による傾向｜能力や職業適性を保証するものではありません"};
+  }
+
+  function renderSocialImage(canvas,model,id) {
+    const ctx=canvas.getContext("2d");
+    if(!ctx) throw Error("Canvas unavailable");
+    const ink="#173440", muted="#405B63";
+    const palette={strength:"#009BBF",difficulty:"#C16C35",workstyle:"#3D9254",values:"#A77C14",profile:"#009BBF",fortune:"#AA4435"};
+    const accent=palette[id];
+    ctx.fillStyle="#F7F5EF";ctx.fillRect(0,0,1200,1200);
+    ctx.fillStyle="#FFFFFF";ctx.fillRect(52,52,1096,1096);
+    SOCIAL_COLORS.forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(52+i*274,52,274,12);});
+    const font=(size,weight=500)=>{ctx.font=weight+" "+size+'px "Noto Sans JP", "Noto Sans CJK JP", sans-serif';};
+    function line(value,x,y,size,weight,color=ink,max=1000) {
+      font(size,weight);ctx.fillStyle=color;
+      ctx.fillText(String(value),x,y,max);
+    }
+    function wrapped(value,size,max) {
+      font(size,600);const res=[];let part="";
+      for(const ch of String(value)) {if(part && ctx.measureText(part+ch).width>max){res.push(part);part=ch;}else part+=ch;}
+      if(part)res.push(part);return res;
+    }
+    line("ENSEN CAREER  /  自己分析ラボ",96,128,34,700,ink);
+    line(id==="fortune"?"DAILY FORTUNE":"MY CAREER PROFILE",96,192,24,700,accent);
+    const head=wrapped(model.headline,id==="fortune"?106:62,988);
+    if(id==="fortune"){
+      ctx.strokeStyle=accent;ctx.lineWidth=4;ctx.strokeRect(86,215,1028,750);
+      ctx.strokeStyle="#E5C9B9";ctx.lineWidth=2;ctx.strokeRect(100,229,1000,722);
+      ctx.textAlign="center";
+      line(model.headline,600,350,106,800,accent);
+      line(model.groups[0].label,600,407,26,600,muted);
+      wrapped(model.groups[0].items[0],43,900).forEach((t,i)=>line(t,600,480+i*57,43,700,ink,900));
+      line(model.groups[1].label,600,659,27,700,accent);
+      line(model.groups[1].items[0],600,719,38,700,ink,940);
+      line(model.groups[2].label,600,813,27,700,accent);
+      line(model.groups[2].items[0],600,872,38,700,ink,940);
+      ctx.textAlign="left";
+    }else{
+      head.forEach((t,i)=>line(t,96,278+i*76,62,800));
+      let y=313+(head.length-1)*76;
+      const available=985-y;
+      const rows=model.groups.reduce((n,g)=>n+g.items.length,0);
+      const detailed=model.groups.length===1;
+      const gap=14, groupHead=55;
+      const rowH=Math.min(detailed?140:77,Math.floor((available-model.groups.length*(groupHead+gap+12))/Math.max(1,rows)));
+      model.groups.forEach(g=>{
+        const boxH=groupHead+g.items.length*rowH+12;
+        ctx.fillStyle="#F2F6F5";ctx.fillRect(96,y,1008,boxH);
+        ctx.fillStyle=accent;ctx.fillRect(96,y,7,boxH);
+        line(g.label,123,y+39,30,700,accent,960);
+        let ry=y+groupHead;
+        g.items.forEach(item=>{
+          const match=String(item).match(/^(.*?)\s+(\d+)\/100$/);
+          if(detailed&&match){
+            line(match[1],123,ry+43,39,700,ink,770);
+            ctx.textAlign="right";line(match[2]+"/100",1075,ry+43,39,800,accent,230);ctx.textAlign="left";
+            ctx.fillStyle="#DCE6E4";ctx.fillRect(123,ry+63,952,13);
+            ctx.fillStyle=accent;ctx.fillRect(123,ry+63,952*Number(match[2])/100,13);
+          }else{
+            line("・"+item,123,ry+Math.min(43,rowH-4),Math.min(36,rowH-5),600,ink,940);
+          }
+          ry+=rowH;
+        });
+        y+=boxH+gap;
+      });
+      if(detailed && id==="strength")line("強み度：高いほど自分の強みとして回答した傾向",96,976,25,500,muted);
+      if(detailed && id==="difficulty")line("負担度：高いほど負担を感じやすい傾向",96,976,25,500,muted);
+    }
+    ctx.fillStyle="#DDE5E3";ctx.fillRect(96,1013,1008,2);
+    line(model.note,96,1055,23,500,muted,1008);
+    line("test.ensen-career.jp",96,1100,34,700,ink);
+    line(id==="fortune"?"#おしごとみくじ":"#自己分析ラボ",820,1100,24,600,accent,284);
+  }
+
+  function initSocial(root=document) {
+    root.querySelectorAll("[data-social]").forEach(panel=>{
+      if(panel.dataset.ready)return;
+      panel.dataset.ready="1";
+      const id=panel.dataset.social, canvas=panel.querySelector("canvas");
+      const status=panel.querySelector("[data-social-status]");
+      const share=panel.querySelector("[data-social-share]"),saveBtn=panel.querySelector("[data-social-save]"),x=panel.querySelector("[data-social-x]");
+      const optional=panel.querySelector("[data-social-difficulty]");
+      let file=null, blob=null, serial=0, model=null;
+      function update(){
+        const token=++serial; file=null;blob=null;share.disabled=true;saveBtn.disabled=true;
+        status.textContent="";
+        model=socialModel(id,!!optional?.checked);
+        if(!model)return;
+        x.href="https://twitter.com/intent/tweet?"+new URLSearchParams({text:model.text,url:model.url,hashtags:id==="fortune"?"沿線キャリア,おしごとみくじ":"沿線キャリア,自己分析ラボ"});
+        try{
+          renderSocialImage(canvas,model,id);
+          canvas.setAttribute("aria-label",[model.headline,...model.groups.flatMap(g=>[g.label,...g.items]),model.note].join("。"));
+          canvas.toBlob(value=>{
+            if(token!==serial)return;
+            if(!value){status.textContent="画像生成に失敗しました。";return;}
+            blob=value;
+            if(typeof File==="function")file=new File([value],"ensen-career-"+id+".png",{type:"image/png"});
+            share.disabled=false;saveBtn.disabled=false;
+          },"image/png");
+        }catch{status.textContent="画像を生成できませんでした。文章での共有をご利用ください。";}
+      }
+      function saveImage(){
+        if(!blob)return;
+        const url=URL.createObjectURL(blob), a=document.createElement("a");
+        a.href=url;a.download="ensen-career-"+id+".png";document.body.append(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        status.textContent="画像の保存画面を開きました。必要に応じて投稿に添付してください。";
+      }
+      optional?.addEventListener("change",update);
+      saveBtn.addEventListener("click",saveImage);
+      share.addEventListener("click",async()=>{
+        if(!model||!blob)return;
+        try{
+          if(file && navigator.share && navigator.canShare?.({files:[file]})){
+            await navigator.share({files:[file],text:model.text+" "+model.url});
+            status.textContent="共有操作が完了しました。";
+          } else {saveImage();status.textContent="この環境では画像の直接共有に対応していません。保存した画像をXなどに添付してください。";}
+        }catch(err){if(err?.name!=="AbortError"){status.textContent="直接共有できませんでした。画像を保存して添付してください。";}}
+      });
+      update();
+      if(document.fonts?.ready)document.fonts.ready.then(()=>{if(panel.isConnected)update();});
+    });
   }
 
   /* =========================================
@@ -2987,6 +3123,10 @@
       case "share-line":
 
         shareLine();
+        break;
+
+      case "draw-fortune":
+        drawFortune();
         break;
 
       case "print":
